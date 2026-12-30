@@ -122,29 +122,65 @@ const validateEntries = (root, entries) => {
   const seenPaths = new Map();
   for (const entry of entries) {
     const label = entry.path || entry.name || '<unnamed>';
-    if (!entry.name || !label) errors.push({ path: label, code: 'INVALID_ENTRY', message: 'Missing submodule name or path' });
-    if (!entry.url) errors.push({ path: label, code: 'MISSING_URL', message: 'Missing submodule url' });
+    if (!entry.name || !label)
+      errors.push({
+        path: label,
+        code: 'INVALID_ENTRY',
+        message: 'Missing submodule name or path',
+      });
+    if (!entry.url)
+      errors.push({ path: label, code: 'MISSING_URL', message: 'Missing submodule url' });
     else if (hasUrlCredentials(entry.url)) {
-      errors.push({ path: label, code: 'URL_CREDENTIALS', message: 'Submodule url contains credentials' });
+      errors.push({
+        path: label,
+        code: 'URL_CREDENTIALS',
+        message: 'Submodule url contains credentials',
+      });
     }
     if (!entry.path) continue;
     const normalized = path.posix.normalize(normalizeSlashes(entry.path));
-    if (path.posix.isAbsolute(normalized) || normalized === '..' || normalized.startsWith('../') || normalized === '.' || normalized.startsWith('/')) {
-      errors.push({ path: label, code: 'INVALID_PATH', message: 'Submodule path escapes repository root' });
+    if (
+      path.posix.isAbsolute(normalized) ||
+      normalized === '..' ||
+      normalized.startsWith('../') ||
+      normalized === '.' ||
+      normalized.startsWith('/')
+    ) {
+      errors.push({
+        path: label,
+        code: 'INVALID_PATH',
+        message: 'Submodule path escapes repository root',
+      });
       continue;
     }
     if (normalized !== normalizeSlashes(entry.path)) {
-      errors.push({ path: label, code: 'INVALID_PATH', message: 'Submodule path must be normalized relative path' });
+      errors.push({
+        path: label,
+        code: 'INVALID_PATH',
+        message: 'Submodule path must be normalized relative path',
+      });
     }
     if (seenPaths.has(normalized)) {
-      errors.push({ path: label, code: 'DUPLICATE_PATH', message: `Duplicate submodule path: ${normalized}` });
+      errors.push({
+        path: label,
+        code: 'DUPLICATE_PATH',
+        message: `Duplicate submodule path: ${normalized}`,
+      });
     }
     seenPaths.set(normalized, entry);
     if (hasSymlinkAncestor(root, normalized)) {
-      errors.push({ path: label, code: 'SYMLINK_PATH', message: 'Submodule path contains a symbolic link' });
+      errors.push({
+        path: label,
+        code: 'SYMLINK_PATH',
+        message: 'Submodule path contains a symbolic link',
+      });
     }
     if (!links.has(normalized)) {
-      errors.push({ path: label, code: 'MISSING_GITLINK', message: 'No gitlink found in index for submodule path' });
+      errors.push({
+        path: label,
+        code: 'MISSING_GITLINK',
+        message: 'No gitlink found in index for submodule path',
+      });
     }
   }
   return { errors, links };
@@ -170,9 +206,11 @@ const globToRegExp = (pattern) => {
 };
 
 const matchesSelector = (entryPath, paths) =>
-  paths.length === 0 || paths.some((item) => entryPath === item || entryPath.startsWith(`${item.replace(/\/+$/, '')}/`));
+  paths.length === 0 ||
+  paths.some((item) => entryPath === item || entryPath.startsWith(`${item.replace(/\/+$/, '')}/`));
 
-const matchesExclude = (entryPath, excludes) => excludes.some((pattern) => globToRegExp(pattern).test(entryPath));
+const matchesExclude = (entryPath, excludes) =>
+  excludes.some((pattern) => globToRegExp(pattern).test(entryPath));
 
 const normalizeUrlForCache = (url) => url.replace(/\/+$/, '');
 
@@ -188,7 +226,10 @@ const userFingerprint = (root) => {
 };
 
 const cacheKey = (url, root) =>
-  crypto.createHash('sha256').update(`${normalizeUrlForCache(url)}\0${userFingerprint(root)}`).digest('hex');
+  crypto
+    .createHash('sha256')
+    .update(`${normalizeUrlForCache(url)}\0${userFingerprint(root)}`)
+    .digest('hex');
 
 const resolveCacheFile = (root, cacheFile) => {
   if (!cacheFile) return path.join(root, CACHE_RELATIVE);
@@ -226,10 +267,11 @@ const writeCache = (file, data) => {
 
 const createCache = ({ root, cacheFile, ttlMs }) => {
   const file = resolveCacheFile(root, cacheFile);
-  let data = readCache(file);
+  const data = readCache(file);
   let dirty = false;
   const now = () => Date.now();
-  const isFresh = (entry) => entry && typeof entry.expiresAt === 'string' && Date.parse(entry.expiresAt) > now();
+  const isFresh = (entry) =>
+    entry && typeof entry.expiresAt === 'string' && Date.parse(entry.expiresAt) > now();
   const cache = {
     file,
     ttlMs,
@@ -255,7 +297,7 @@ const createCache = ({ root, cacheFile, ttlMs }) => {
     remove(url, userRoot = root) {
       const key = cacheKey(url, userRoot);
       if (key in data.entries) {
-        delete data.entries[key];
+        Reflect.deleteProperty(data.entries, key);
         dirty = true;
         return true;
       }
@@ -290,10 +332,18 @@ const classifyProbeFailure = (result) => {
     return { result: 'error', reason: 'spawn' };
   }
   const text = `${result.stderr}\n${result.stdout}`;
-  if (/authentication failed|permission denied|could not read (username|password)|terminal prompts disabled|repository not found|repository does not exist|not found|access denied|http basic: access denied|invalid username or password|host key verification failed|does not appear to be a git repository|does not exist|(?:returned error|http)[: ]+40[13]/i.test(text)) {
+  if (
+    /authentication failed|permission denied|could not read (username|password)|terminal prompts disabled|repository not found|repository does not exist|not found|access denied|http basic: access denied|invalid username or password|host key verification failed|does not appear to be a git repository|does not exist|(?:returned error|http)[: ]+40[13]/i.test(
+      text,
+    )
+  ) {
     return { result: 'denied', reason: 'auth-or-not-found' };
   }
-  if (/could not resolve host|connection refused|timed out|operation timed out|failed to connect|ssl|certificate|tls|temporary failure|429|500|502|503|504|early eof|unexpected disconnect|network is unreachable/i.test(text)) {
+  if (
+    /could not resolve host|connection refused|timed out|operation timed out|failed to connect|ssl|certificate|tls|temporary failure|429|500|502|503|504|early eof|unexpected disconnect|network is unreachable/i.test(
+      text,
+    )
+  ) {
     return { result: 'error', reason: 'network' };
   }
   return { result: 'error', reason: 'unknown' };
@@ -310,7 +360,9 @@ const cleanEnvForProbe = (baseEnv, anonymous) => {
 };
 
 const localExtraHeaderKeys = (root) => {
-  const result = runGit(['config', '--local', '--get-regexp', '^http\\..*\\.extraheader$'], { cwd: root });
+  const result = runGit(['config', '--local', '--get-regexp', '^http\\..*\\.extraheader$'], {
+    cwd: root,
+  });
   if (!result.ok) return [];
   return result.stdout
     .split('\n')
@@ -340,7 +392,7 @@ export const probeRemote = ({ root, url, anonymous = false, timeoutMs = DEFAULT_
 };
 
 const resolveEntryUrl = (root, url) => {
-  if (!url || !/^\.\.?\//.test(url) && !/^\.\.?$/.test(url)) return url;
+  if (!url || (!/^\.\.?\//.test(url) && !/^\.\.?$/.test(url))) return url;
   const origin = runGit(['config', '--get', 'remote.origin.url'], { cwd: root }).stdout.trim();
   if (!origin) return url;
   try {
@@ -352,7 +404,15 @@ const resolveEntryUrl = (root, url) => {
   }
 };
 
-const resolveProbeResult = ({ root, url, cache, refresh, timeoutMs, dryRun, forceVisibility = false }) => {
+const resolveProbeResult = ({
+  root,
+  url,
+  cache,
+  refresh,
+  timeoutMs,
+  dryRun,
+  forceVisibility = false,
+}) => {
   const resolvedUrl = resolveEntryUrl(root, url);
   const cached = !refresh ? cache.get(resolvedUrl) : null;
   if (cached && cached.result && !forceVisibility) {
@@ -367,7 +427,11 @@ const resolveProbeResult = ({ root, url, cache, refresh, timeoutMs, dryRun, forc
   let visibility = cached?.visibility;
   let anonymousReason = cached?.reason;
   if (forceVisibility || !visibility) {
-    if (isHttpUrl(resolvedUrl) || resolvedUrl.startsWith('file://') || path.isAbsolute(resolvedUrl)) {
+    if (
+      isHttpUrl(resolvedUrl) ||
+      resolvedUrl.startsWith('file://') ||
+      path.isAbsolute(resolvedUrl)
+    ) {
       const anonymous = probeRemote({ root, url: resolvedUrl, anonymous: true, timeoutMs });
       if (anonymous.result === 'allowed') {
         visibility = 'public';
@@ -386,9 +450,20 @@ const resolveProbeResult = ({ root, url, cache, refresh, timeoutMs, dryRun, forc
   }
   if (visibility === 'public' && !forceVisibility) {
     if (!dryRun) {
-      cache.set(resolvedUrl, { result: 'allowed', visibility, method: 'git-ls-remote-anonymous', reason: 'ok' });
+      cache.set(resolvedUrl, {
+        result: 'allowed',
+        visibility,
+        method: 'git-ls-remote-anonymous',
+        reason: 'ok',
+      });
     }
-    return { permission: 'allowed', visibility, method: 'git-ls-remote-anonymous', reason: 'ok', cached: false };
+    return {
+      permission: 'allowed',
+      visibility,
+      method: 'git-ls-remote-anonymous',
+      reason: 'ok',
+      cached: false,
+    };
   }
   const currentCached = !refresh ? cache.get(resolvedUrl) : null;
   let permission = currentCached?.result ?? null;
@@ -405,7 +480,7 @@ const resolveProbeResult = ({ root, url, cache, refresh, timeoutMs, dryRun, forc
       result: permission,
       visibility,
       method,
-      reason: reason === anonymousReason ? reason : reason ?? anonymousReason,
+      reason: reason === anonymousReason ? reason : (reason ?? anonymousReason),
     });
   }
   return { permission, visibility, method, reason, cached: false };
@@ -435,9 +510,11 @@ const getSubmoduleState = (root, entry, gitlink) => {
   if (!inside.ok) return { status: 'invalid', reason: 'not-git-repository', fullPath };
   const head = runGit(['rev-parse', 'HEAD'], { cwd: fullPath });
   const status = runGit(['status', '--porcelain'], { cwd: fullPath });
-  if (!head.ok || !status.ok) return { status: 'invalid', reason: 'unreadable-repository', fullPath };
+  if (!head.ok || !status.ok)
+    return { status: 'invalid', reason: 'unreadable-repository', fullPath };
   if (status.stdout.trim()) return { status: 'dirty', head: head.stdout.trim(), fullPath };
-  if (gitlink && head.stdout.trim() === gitlink.sha) return { status: 'up-to-date', head: head.stdout.trim(), fullPath };
+  if (gitlink && head.stdout.trim() === gitlink.sha)
+    return { status: 'up-to-date', head: head.stdout.trim(), fullPath };
   return { status: 'outdated', head: head.stdout.trim(), fullPath };
 };
 
@@ -463,7 +540,10 @@ const warningFromResolution = (entry, resolution) => {
 };
 
 const performUpdate = (root, entry, timeoutMs) => {
-  const syncResult = runGit(['submodule', 'sync', '--', entry.path], { cwd: root, timeout: timeoutMs });
+  const syncResult = runGit(['submodule', 'sync', '--', entry.path], {
+    cwd: root,
+    timeout: timeoutMs,
+  });
   const args = [
     '-c',
     `submodule.${entry.name}.update=checkout`,
@@ -514,6 +594,119 @@ const summarizeActions = (actions) => {
   return summary;
 };
 
+const resolveUngatedResolution = ({
+  root,
+  entry,
+  cache,
+  state,
+  refreshPermissions,
+  timeoutMs,
+  dryRun,
+}) => {
+  if (state.status === 'up-to-date' && !refreshPermissions) {
+    const cached = cache.get(resolveEntryUrl(root, entry.url));
+    if (cached?.visibility === 'public' || !cached) {
+      return resolveProbeResult({
+        root,
+        url: entry.url,
+        cache,
+        refresh: false,
+        timeoutMs,
+        dryRun,
+      });
+    }
+    return {
+      permission: cached.result,
+      visibility: cached.visibility,
+      method: cached.method,
+      reason: cached.reason,
+      cached: true,
+    };
+  }
+  return resolveProbeResult({
+    root,
+    url: entry.url,
+    cache,
+    refresh: refreshPermissions,
+    timeoutMs,
+    dryRun,
+  });
+};
+
+const syncChildRepository = ({
+  recursive,
+  fullPath,
+  cache,
+  excludes,
+  refreshPermissions,
+  dryRun,
+  timeoutMs,
+  display,
+  actions,
+  rawActions,
+  depth,
+}) => {
+  if (!recursive) return;
+  syncRepository({
+    root: fullPath,
+    cache,
+    selectedPaths: [],
+    excludes,
+    recursive,
+    refreshPermissions,
+    dryRun,
+    timeoutMs,
+    prefix: display,
+    actions,
+    rawActions,
+    depth: depth + 1,
+  });
+};
+
+const addUpdateFailureAction = ({
+  root,
+  entry,
+  base,
+  resolution,
+  cache,
+  timeoutMs,
+  dryRun,
+  updateResult,
+  actions,
+}) => {
+  if (resolution.cached) {
+    const fresh = resolveProbeResult({
+      root,
+      url: entry.url,
+      cache,
+      refresh: true,
+      timeoutMs,
+      dryRun,
+    });
+    const freshWarning = warningFromResolution(entry, fresh);
+    addAction(actions, {
+      ...base,
+      status: fresh.permission === 'denied' ? 'skipped-denied' : 'error',
+      permission: fresh.permission,
+      visibility: fresh.visibility,
+      warning: freshWarning?.code,
+      reason: fresh.reason,
+      message: updateResult.detail,
+    });
+    return;
+  }
+  const warning = warningFromResolution(entry, resolution);
+  addAction(actions, {
+    ...base,
+    status: 'error',
+    permission: resolution.permission,
+    visibility: resolution.visibility,
+    warning: warning?.code,
+    reason: 'update-failed',
+    message: updateResult.detail,
+  });
+};
+
 const syncRepository = ({
   root,
   cache,
@@ -549,18 +742,30 @@ const syncRepository = ({
   }
   for (const entry of entries) {
     const display = prefix ? `${prefix}/${entry.path}` : entry.path;
-    if (!matchesSelector(display, selectedPaths) && !matchesSelector(entry.path, selectedPaths)) continue;
+    if (!matchesSelector(display, selectedPaths) && !matchesSelector(entry.path, selectedPaths))
+      continue;
     if (matchesExclude(display, excludes)) continue;
     const gitlink = links.get(entry.path);
     if (!gitlink) continue;
     const state = getSubmoduleState(root, entry, gitlink);
-    const base = { path: display, url: entry.url, update: entry.update ?? null, branch: entry.branch ?? null };
+    const base = {
+      path: display,
+      url: entry.url,
+      update: entry.update ?? null,
+      branch: entry.branch ?? null,
+    };
     if (state.status === 'invalid') {
       addAction(actions, { ...base, status: 'invalid', reason: state.reason });
       continue;
     }
     if (state.status === 'dirty') {
-      addAction(actions, { ...base, status: 'dirty', head: state.head, gitlink: gitlink.sha, reason: 'dirty' });
+      addAction(actions, {
+        ...base,
+        status: 'dirty',
+        head: state.head,
+        gitlink: gitlink.sha,
+        reason: 'dirty',
+      });
       continue;
     }
     const gated = entry.update === 'none';
@@ -582,29 +787,34 @@ const syncRepository = ({
           status: 'up-to-date',
           head: state.head,
           gitlink: gitlink.sha,
-          permission: resolution?.permission ?? cache.get(resolveEntryUrl(root, entry.url))?.result ?? 'unknown',
+          permission:
+            resolution?.permission ??
+            cache.get(resolveEntryUrl(root, entry.url))?.result ??
+            'unknown',
           visibility: resolution?.visibility ?? null,
         });
-        if (recursive) {
-          syncRepository({
-            root: state.fullPath,
-            cache,
-            selectedPaths: [],
-            excludes,
-            recursive,
-            refreshPermissions,
-            dryRun,
-            timeoutMs,
-            prefix: display,
-            actions,
-            rawActions,
-            depth: depth + 1,
-          });
-        }
+        syncChildRepository({
+          recursive,
+          fullPath: state.fullPath,
+          cache,
+          excludes,
+          refreshPermissions,
+          dryRun,
+          timeoutMs,
+          display,
+          actions,
+          rawActions,
+          depth,
+        });
         continue;
       }
       if (resolution?.permission === 'denied') {
-        addAction(actions, { ...base, status: 'skipped-denied', permission: 'denied', visibility: resolution.visibility });
+        addAction(actions, {
+          ...base,
+          status: 'skipped-denied',
+          permission: 'denied',
+          visibility: resolution.visibility,
+        });
         continue;
       }
       if (resolution?.permission === 'error') {
@@ -618,22 +828,15 @@ const syncRepository = ({
         continue;
       }
     } else {
-      if (state.status === 'up-to-date' && !refreshPermissions) {
-        const cached = cache.get(resolveEntryUrl(root, entry.url));
-        if (cached?.visibility === 'public' || !cached) {
-          resolution = resolveProbeResult({ root, url: entry.url, cache, refresh: false, timeoutMs, dryRun });
-        } else {
-          resolution = {
-            permission: cached.result,
-            visibility: cached.visibility,
-            method: cached.method,
-            reason: cached.reason,
-            cached: true,
-          };
-        }
-      } else {
-        resolution = resolveProbeResult({ root, url: entry.url, cache, refresh: refreshPermissions, timeoutMs, dryRun });
-      }
+      resolution = resolveUngatedResolution({
+        root,
+        entry,
+        cache,
+        state,
+        refreshPermissions,
+        timeoutMs,
+        dryRun,
+      });
       const warning = warningFromResolution(entry, resolution);
       if (state.status === 'up-to-date') {
         addAction(actions, {
@@ -646,25 +849,19 @@ const syncRepository = ({
           warning: warning?.code,
           reason: warning?.code ?? 'ok',
         });
-        if (warning?.fatal) {
-          // Still emit up-to-date + warning; check --online remains the blocking gate.
-        }
-        if (recursive) {
-          syncRepository({
-            root: state.fullPath,
-            cache,
-            selectedPaths: [],
-            excludes,
-            recursive,
-            refreshPermissions,
-            dryRun,
-            timeoutMs,
-            prefix: display,
-            actions,
-            rawActions,
-            depth: depth + 1,
-          });
-        }
+        syncChildRepository({
+          recursive,
+          fullPath: state.fullPath,
+          cache,
+          excludes,
+          refreshPermissions,
+          dryRun,
+          timeoutMs,
+          display,
+          actions,
+          rawActions,
+          depth,
+        });
         continue;
       }
       if (resolution.permission === 'denied') {
@@ -704,36 +901,16 @@ const syncRepository = ({
       }
       const updateResult = performUpdate(root, entry, timeoutMs);
       if (!updateResult.ok) {
-        let finalResolution = resolution;
-        if (resolution.cached) {
-          const fresh = resolveProbeResult({
-            root,
-            url: entry.url,
-            cache,
-            refresh: true,
-            timeoutMs,
-            dryRun,
-          });
-          const freshWarning = warningFromResolution(entry, fresh);
-          addAction(actions, {
-            ...base,
-            status: fresh.permission === 'denied' ? 'skipped-denied' : 'error',
-            permission: fresh.permission,
-            visibility: fresh.visibility,
-            warning: freshWarning?.code,
-            reason: fresh.reason,
-            message: updateResult.detail,
-          });
-          continue;
-        }
-        addAction(actions, {
-          ...base,
-          status: 'error',
-          permission: finalResolution.permission,
-          visibility: finalResolution.visibility,
-          warning: warning?.code,
-          reason: 'update-failed',
-          message: updateResult.detail,
+        addUpdateFailureAction({
+          root,
+          entry,
+          base,
+          resolution,
+          cache,
+          timeoutMs,
+          dryRun,
+          updateResult,
+          actions,
         });
         continue;
       }
@@ -748,22 +925,19 @@ const syncRepository = ({
         warning: warning?.code,
         reason: warning?.code ?? 'ok',
       });
-      if (recursive) {
-        syncRepository({
-          root: updatedState.fullPath,
-          cache,
-          selectedPaths: [],
-          excludes,
-          recursive,
-          refreshPermissions,
-          dryRun,
-          timeoutMs,
-          prefix: display,
-          actions,
-          rawActions,
-          depth: depth + 1,
-        });
-      }
+      syncChildRepository({
+        recursive,
+        fullPath: updatedState.fullPath,
+        cache,
+        excludes,
+        refreshPermissions,
+        dryRun,
+        timeoutMs,
+        display,
+        actions,
+        rawActions,
+        depth,
+      });
     }
     if (gated) {
       if (dryRun) {
@@ -798,22 +972,19 @@ const syncRepository = ({
         visibility: resolution.visibility,
         reason: 'ok',
       });
-      if (recursive) {
-        syncRepository({
-          root: updatedState.fullPath,
-          cache,
-          selectedPaths: [],
-          excludes,
-          recursive,
-          refreshPermissions,
-          dryRun,
-          timeoutMs,
-          prefix: display,
-          actions,
-          rawActions,
-          depth: depth + 1,
-        });
-      }
+      syncChildRepository({
+        recursive,
+        fullPath: updatedState.fullPath,
+        cache,
+        excludes,
+        refreshPermissions,
+        dryRun,
+        timeoutMs,
+        display,
+        actions,
+        rawActions,
+        depth,
+      });
     }
   }
 };
@@ -852,7 +1023,13 @@ export const runSync = ({
   return { ok, actions, summary };
 };
 
-export const runStatus = ({ root = process.cwd(), paths = [], recursive = false, cacheFile, cacheTtlSeconds } = {}) => {
+export const runStatus = ({
+  root = process.cwd(),
+  paths = [],
+  recursive = false,
+  cacheFile,
+  cacheTtlSeconds,
+} = {}) => {
   const repoRoot = findRepoRoot(root);
   const ttlMs = cacheTtlSeconds ? Number(cacheTtlSeconds) * 1000 : DEFAULT_TTL_MS;
   const cache = createCache({ root: repoRoot, cacheFile, ttlMs });
@@ -889,20 +1066,56 @@ export const runStatus = ({ root = process.cwd(), paths = [], recursive = false,
 };
 
 const localConfigInfo = (root, entry) => {
-  const url = runGit(['config', '--local', '--get', `submodule.${entry.name}.url`], { cwd: root }).stdout.trim();
-  const ignore = runGit(['config', '--local', '--get', `submodule.${entry.name}.ignore`], { cwd: root }).stdout.trim();
-  const excludePath = runGit(['rev-parse', '--git-path', 'info/exclude'], { cwd: root }).stdout.trim();
+  const url = runGit(['config', '--local', '--get', `submodule.${entry.name}.url`], {
+    cwd: root,
+  }).stdout.trim();
+  const ignore = runGit(['config', '--local', '--get', `submodule.${entry.name}.ignore`], {
+    cwd: root,
+  }).stdout.trim();
+  const excludePath = runGit(['rev-parse', '--git-path', 'info/exclude'], {
+    cwd: root,
+  }).stdout.trim();
   let excludeMatch = false;
   if (excludePath) {
-    const absoluteExclude = path.isAbsolute(excludePath) ? excludePath : path.join(root, excludePath);
+    const absoluteExclude = path.isAbsolute(excludePath)
+      ? excludePath
+      : path.join(root, excludePath);
     try {
-      const lines = fs.readFileSync(absoluteExclude, 'utf8').split('\n').map((line) => line.trim());
+      const lines = fs
+        .readFileSync(absoluteExclude, 'utf8')
+        .split('\n')
+        .map((line) => line.trim());
       excludeMatch = lines.some((line) => line === entry.path || line === `/${entry.path}`);
     } catch {
       excludeMatch = false;
     }
   }
   return { url, ignore, excludeMatch };
+};
+
+const collectCacheFileIssues = (repoRoot, cacheAbsolute) => {
+  const issues = [];
+  if (!fs.existsSync(cacheAbsolute)) return issues;
+  const relative = normalizeSlashes(path.relative(repoRoot, cacheAbsolute));
+  if (relative.startsWith('..')) return issues;
+  const tracked = runGit(['ls-files', '--error-unmatch', '--', relative], { cwd: repoRoot });
+  if (tracked.ok) {
+    issues.push({
+      path: relative,
+      code: 'TRACKED_CACHE',
+      message: 'Cache file must not be tracked',
+    });
+    return issues;
+  }
+  const ignored = runGit(['check-ignore', '-q', '--', relative], { cwd: repoRoot });
+  if (!ignored.ok) {
+    issues.push({
+      path: relative,
+      code: 'UNTRACKED_CACHE',
+      message: 'Cache file must be ignored',
+    });
+  }
+  return issues;
 };
 
 export const runCheck = ({
@@ -928,30 +1141,53 @@ export const runCheck = ({
     const entries = parseGitmodules(currentRoot);
     const { errors: entryErrors, links } = validateEntries(currentRoot, entries);
     for (const error of entryErrors) {
-      errors.push({ path: prefix ? `${prefix}/${error.path}` : error.path, code: error.code, message: error.message });
+      errors.push({
+        path: prefix ? `${prefix}/${error.path}` : error.path,
+        code: error.code,
+        message: error.message,
+      });
     }
     const declared = new Set(entries.map((entry) => normalizeSlashes(entry.path)));
     for (const gitlinkPath of links.keys()) {
       if (!declared.has(gitlinkPath)) {
-        warnings.push({ path: prefix ? `${prefix}/${gitlinkPath}` : gitlinkPath, code: 'ORPHAN_GITLINK' });
+        warnings.push({
+          path: prefix ? `${prefix}/${gitlinkPath}` : gitlinkPath,
+          code: 'ORPHAN_GITLINK',
+        });
       }
     }
     for (const entry of entries) {
       const display = prefix ? `${prefix}/${entry.path}` : entry.path;
       if (entry.path && hasSymlinkAncestor(currentRoot, entry.path)) {
-        errors.push({ path: display, code: 'SYMLINK_PATH', message: 'Submodule path contains a symbolic link' });
+        errors.push({
+          path: display,
+          code: 'SYMLINK_PATH',
+          message: 'Submodule path contains a symbolic link',
+        });
       }
       const gitlink = links.get(entry.path);
       const state = getSubmoduleState(currentRoot, entry, gitlink);
       const local = localConfigInfo(currentRoot, entry);
       if (local.url && normalizeUrlForCache(local.url) !== normalizeUrlForCache(entry.url)) {
-        warnings.push({ path: display, code: 'LOCAL_URL_DRIFT', message: '.git/config url differs from .gitmodules' });
+        warnings.push({
+          path: display,
+          code: 'LOCAL_URL_DRIFT',
+          message: '.git/config url differs from .gitmodules',
+        });
       }
       if (local.ignore === 'all') {
-        warnings.push({ path: display, code: 'LOCAL_IGNORE_ALL', message: '.git/config sets submodule ignore=all' });
+        warnings.push({
+          path: display,
+          code: 'LOCAL_IGNORE_ALL',
+          message: '.git/config sets submodule ignore=all',
+        });
       }
       if (local.excludeMatch) {
-        warnings.push({ path: display, code: 'LOCAL_EXCLUDE_DRIFT', message: '.git/info/exclude hides submodule path' });
+        warnings.push({
+          path: display,
+          code: 'LOCAL_EXCLUDE_DRIFT',
+          message: '.git/info/exclude hides submodule path',
+        });
       }
       if (state.status === 'invalid') {
         errors.push({ path: display, code: 'INVALID_STATE', message: state.reason });
@@ -974,18 +1210,33 @@ export const runCheck = ({
         });
         if (entry.update !== 'none') {
           if (resolution.permission === 'error') {
-            errors.push({ path: display, code: 'PERMISSION_PROBE_ERROR', message: resolution.reason });
+            errors.push({
+              path: display,
+              code: 'PERMISSION_PROBE_ERROR',
+              message: resolution.reason,
+            });
           } else if (resolution.visibility === 'restricted') {
             errors.push({
               path: display,
-              code: resolution.permission === 'allowed' ? 'NON_PUBLIC_SUBMODULE_WITHOUT_UPDATE_NONE' : 'NON_PUBLIC_SUBMODULE_NO_PERMISSION',
+              code:
+                resolution.permission === 'allowed'
+                  ? 'NON_PUBLIC_SUBMODULE_WITHOUT_UPDATE_NONE'
+                  : 'NON_PUBLIC_SUBMODULE_NO_PERMISSION',
               message: 'Non-public submodule is missing update = none',
             });
           } else if (resolution.visibility === 'unknown') {
-            errors.push({ path: display, code: 'SUBMODULE_VISIBILITY_UNKNOWN', message: 'Unable to verify public visibility' });
+            errors.push({
+              path: display,
+              code: 'SUBMODULE_VISIBILITY_UNKNOWN',
+              message: 'Unable to verify public visibility',
+            });
           }
         } else if (resolution.permission === 'error') {
-          errors.push({ path: display, code: 'PERMISSION_PROBE_ERROR', message: resolution.reason });
+          errors.push({
+            path: display,
+            code: 'PERMISSION_PROBE_ERROR',
+            message: resolution.reason,
+          });
         }
         actions.push({
           path: display,
@@ -999,21 +1250,7 @@ export const runCheck = ({
     }
   };
   inspect(repoRoot);
-  const cacheAbsolute = resolveCacheFile(repoRoot, cacheFile);
-  if (fs.existsSync(cacheAbsolute)) {
-    const relative = normalizeSlashes(path.relative(repoRoot, cacheAbsolute));
-    if (!relative.startsWith('..')) {
-      const tracked = runGit(['ls-files', '--error-unmatch', '--', relative], { cwd: repoRoot });
-      if (tracked.ok) {
-        errors.push({ path: relative, code: 'TRACKED_CACHE', message: 'Cache file must not be tracked' });
-      } else {
-        const ignored = runGit(['check-ignore', '-q', '--', relative], { cwd: repoRoot });
-        if (!ignored.ok) {
-          errors.push({ path: relative, code: 'UNTRACKED_CACHE', message: 'Cache file must be ignored' });
-        }
-      }
-    }
-  }
+  errors.push(...collectCacheFileIssues(repoRoot, resolveCacheFile(repoRoot, cacheFile)));
   return { ok: errors.length === 0, errors, warnings, actions };
 };
 
@@ -1032,7 +1269,8 @@ export const runPermissions = ({
   const cache = createCache({ root: repoRoot, cacheFile, ttlMs });
   const entries = parseGitmodules(repoRoot);
   const selected = entries.filter((entry) => {
-    if (paths.length > 0) return matchesSelector(normalizeSlashes(entry.path), paths.map(normalizeSlashes));
+    if (paths.length > 0)
+      return matchesSelector(normalizeSlashes(entry.path), paths.map(normalizeSlashes));
     if (all) return true;
     return entry.update === 'none';
   });
@@ -1076,13 +1314,26 @@ export const runPermissions = ({
       });
     }
     if (!dryRun) cache.save();
-    const summary = summarizeActions(actions.map((item) => ({ ...item, status: item.permission === 'error' ? 'error' : 'up-to-date' })));
+    const summary = summarizeActions(
+      actions.map((item) => ({
+        ...item,
+        status: item.permission === 'error' ? 'error' : 'up-to-date',
+      })),
+    );
     return { ok: summary.error === 0, actions, summary };
   }
   throw new UsageError(`Unknown permissions action: ${action}`);
 };
 
-const ensureInitializedForUpdate = ({ root, entry, gitlink, cache, refreshPermissions, timeoutMs, dryRun }) => {
+const ensureInitializedForUpdate = ({
+  root,
+  entry,
+  gitlink,
+  cache,
+  refreshPermissions,
+  timeoutMs,
+  dryRun,
+}) => {
   const state = getSubmoduleState(root, entry, gitlink);
   if (state.status === 'up-to-date') return { state, resolution: null };
   const resolution = resolveProbeResult({
@@ -1111,7 +1362,11 @@ const fetchLatestRemoteSha = (fullPath, branch, timeoutMs) => {
     const sha = runGit(['rev-parse', 'FETCH_HEAD'], { cwd: fullPath });
     return sha.ok ? { ok: true, sha: sha.stdout.trim() } : { ok: false, detail: gitError(sha) };
   }
-  for (const ref of ['refs/remotes/origin/HEAD', 'refs/remotes/origin/main', 'refs/remotes/origin/master']) {
+  for (const ref of [
+    'refs/remotes/origin/HEAD',
+    'refs/remotes/origin/main',
+    'refs/remotes/origin/master',
+  ]) {
     const sha = runGit(['rev-parse', '--verify', ref], { cwd: fullPath });
     if (sha.ok) return { ok: true, sha: sha.stdout.trim() };
   }
@@ -1146,7 +1401,11 @@ export const runUpdate = ({
       if (!gitlink) continue;
       const initial = getSubmoduleState(currentRoot, entry, gitlink);
       if (initial.status === 'dirty' || initial.status === 'invalid') {
-        addAction(actions, { path: display, status: initial.status, reason: initial.reason ?? 'dirty' });
+        addAction(actions, {
+          path: display,
+          status: initial.status,
+          reason: initial.reason ?? 'dirty',
+        });
         continue;
       }
       const prepared = ensureInitializedForUpdate({
@@ -1158,7 +1417,9 @@ export const runUpdate = ({
         timeoutMs,
         dryRun,
       });
-      const warning = prepared.resolution ? warningFromResolution(entry, prepared.resolution) : null;
+      const warning = prepared.resolution
+        ? warningFromResolution(entry, prepared.resolution)
+        : null;
       if (prepared.denied) {
         addAction(actions, {
           path: display,
@@ -1183,7 +1444,12 @@ export const runUpdate = ({
       }
       const fullPath = path.join(currentRoot, entry.path);
       if (dryRun) {
-        addAction(actions, { path: display, status: 'would-update', warning: warning?.code, reason: 'dry-run' });
+        addAction(actions, {
+          path: display,
+          status: 'would-update',
+          warning: warning?.code,
+          reason: 'dry-run',
+        });
         continue;
       }
       const headBefore = runGit(['rev-parse', 'HEAD'], { cwd: fullPath }).stdout.trim();
@@ -1198,7 +1464,10 @@ export const runUpdate = ({
         });
         continue;
       }
-      const checkout = runGit(['checkout', '--detach', latest.sha], { cwd: fullPath, timeout: timeoutMs });
+      const checkout = runGit(['checkout', '--detach', latest.sha], {
+        cwd: fullPath,
+        timeout: timeoutMs,
+      });
       if (!checkout.ok) {
         addAction(actions, {
           path: display,
@@ -1210,7 +1479,9 @@ export const runUpdate = ({
         continue;
       }
       if (stage) {
-        runGit(['update-index', '--cacheinfo', `160000,${latest.sha},${entry.path}`], { cwd: currentRoot });
+        runGit(['update-index', '--cacheinfo', `160000,${latest.sha},${entry.path}`], {
+          cwd: currentRoot,
+        });
       }
       addAction(actions, {
         path: display,
@@ -1229,7 +1500,11 @@ export const runUpdate = ({
   updateRepo(repoRoot);
   if (!dryRun) cache.save();
   const summary = summarizeActions(actions);
-  return { ok: summary.error === 0 && summary.dirty === 0 && summary.invalid === 0, actions, summary };
+  return {
+    ok: summary.error === 0 && summary.dirty === 0 && summary.invalid === 0,
+    actions,
+    summary,
+  };
 };
 
 export const runAdd = ({
@@ -1251,7 +1526,8 @@ export const runAdd = ({
     throw new UsageError('Target path must be inside the repository');
   }
   if (hasUrlCredentials(url)) throw new UsageError('URL must not contain credentials');
-  if (hasSymlinkAncestor(repoRoot, normalized)) throw new UsageError('Target path contains a symbolic link');
+  if (hasSymlinkAncestor(repoRoot, normalized))
+    throw new UsageError('Target path contains a symbolic link');
   const targetFull = path.join(repoRoot, normalized);
   if (fs.existsSync(targetFull)) throw new UsageError(`Target path already exists: ${normalized}`);
   const ttlMs = cacheTtlSeconds ? Number(cacheTtlSeconds) * 1000 : DEFAULT_TTL_MS;
@@ -1285,10 +1561,20 @@ export const runAdd = ({
       forceVisibility: true,
     });
     if (resolution.permission === 'denied' || resolution.permission === 'error') {
-      return { ok: false, status: 'error', reason: resolution.reason, permission: resolution.permission, visibility: resolution.visibility };
+      return {
+        ok: false,
+        status: 'error',
+        reason: resolution.reason,
+        permission: resolution.permission,
+        visibility: resolution.visibility,
+      };
     }
     if (resolution.visibility === 'restricted' || resolution.visibility === 'unknown') {
-      warning.push(resolution.visibility === 'restricted' ? 'NON_PUBLIC_SUBMODULE_WITHOUT_UPDATE_NONE' : 'SUBMODULE_VISIBILITY_UNKNOWN');
+      warning.push(
+        resolution.visibility === 'restricted'
+          ? 'NON_PUBLIC_SUBMODULE_WITHOUT_UPDATE_NONE'
+          : 'SUBMODULE_VISIBILITY_UNKNOWN',
+      );
     }
   }
   const args = ['-c', 'protocol.file.allow=always', 'submodule', 'add'];
@@ -1303,7 +1589,9 @@ export const runAdd = ({
   const entry = entries.find((item) => normalizeSlashes(item.path) === normalized);
   const submoduleName = entry?.name ?? name ?? normalized;
   if (permissionGated && entry) {
-    runGit(['config', '-f', '.gitmodules', `submodule.${submoduleName}.update`, 'none'], { cwd: repoRoot });
+    runGit(['config', '-f', '.gitmodules', `submodule.${submoduleName}.update`, 'none'], {
+      cwd: repoRoot,
+    });
     runGit(['config', '--local', `submodule.${submoduleName}.update`, 'none'], { cwd: repoRoot });
   }
   cache.save();
@@ -1315,6 +1603,11 @@ export const runAdd = ({
     permissionGated,
     warning: warning[0],
   };
+};
+
+const hasUnpushedCommits = (fullPath, ref) => {
+  const result = runGit(['rev-list', '--count', ref, '--not', '--remotes'], { cwd: fullPath });
+  return result.ok && Number(result.stdout.trim() || '0') > 0;
 };
 
 export const runRemove = ({
@@ -1333,7 +1626,8 @@ export const runRemove = ({
   const fullPath = path.join(repoRoot, entry.path);
   let state = 'missing';
   if (fs.existsSync(fullPath)) {
-    if (fs.lstatSync(fullPath).isSymbolicLink()) throw new UsageError('Refusing to remove a symbolic link');
+    if (fs.lstatSync(fullPath).isSymbolicLink())
+      throw new UsageError('Refusing to remove a symbolic link');
     const dirty = runGit(['status', '--porcelain'], { cwd: fullPath });
     if (dirty.ok && dirty.stdout.trim()) {
       state = 'dirty';
@@ -1345,22 +1639,24 @@ export const runRemove = ({
     if (stash.ok && stash.stdout.trim()) {
       return { ok: false, status: 'error', reason: 'unpushed-stash', path: normalized };
     }
-    const branches = runGit(['for-each-ref', '--format=%(refname:short)', 'refs/heads'], { cwd: fullPath });
-    const branchNames = branches.ok ? branches.stdout.split('\n').map((item) => item.trim()).filter(Boolean) : [];
-    if (branchNames.length > 0) {
-      for (const branchName of branchNames) {
-        const unpushed = runGit(['rev-list', '--count', branchName, '--not', '--remotes'], { cwd: fullPath });
-        if (unpushed.ok && Number(unpushed.stdout.trim() || '0') > 0) {
-          return { ok: false, status: 'error', reason: 'unpushed-commits', path: normalized };
-        }
+    const branches = runGit(['for-each-ref', '--format=%(refname:short)', 'refs/heads'], {
+      cwd: fullPath,
+    });
+    const branchNames = branches.ok
+      ? branches.stdout
+          .split('\n')
+          .map((item) => item.trim())
+          .filter(Boolean)
+      : [];
+    for (const branchName of branchNames) {
+      if (hasUnpushedCommits(fullPath, branchName)) {
+        return { ok: false, status: 'error', reason: 'unpushed-commits', path: normalized };
       }
-    } else {
+    }
+    if (branchNames.length === 0) {
       const head = runGit(['rev-parse', '--verify', 'HEAD'], { cwd: fullPath });
-      if (head.ok) {
-        const unpushed = runGit(['rev-list', '--count', 'HEAD', '--not', '--remotes'], { cwd: fullPath });
-        if (unpushed.ok && Number(unpushed.stdout.trim() || '0') > 0) {
-          return { ok: false, status: 'error', reason: 'unpushed-commits', path: normalized };
-        }
+      if (head.ok && hasUnpushedCommits(fullPath, 'HEAD')) {
+        return { ok: false, status: 'error', reason: 'unpushed-commits', path: normalized };
       }
     }
   }
@@ -1371,19 +1667,33 @@ export const runRemove = ({
   }
   const currentEntries = parseGitmodules(repoRoot);
   if (currentEntries.some((item) => item.name === entry.name)) {
-    runGit(['config', '-f', '.gitmodules', '--remove-section', `submodule.${entry.name}`], { cwd: repoRoot });
+    runGit(['config', '-f', '.gitmodules', '--remove-section', `submodule.${entry.name}`], {
+      cwd: repoRoot,
+    });
     runGit(['add', '.gitmodules'], { cwd: repoRoot });
   }
   if (fs.existsSync(fullPath)) fs.rmSync(fullPath, { recursive: true, force: true });
   if (purge) {
-    const modulePath = runGit(['rev-parse', '--git-path', `modules/${entry.name}`], { cwd: repoRoot }).stdout.trim();
+    const modulePath = runGit(['rev-parse', '--git-path', `modules/${entry.name}`], {
+      cwd: repoRoot,
+    }).stdout.trim();
     if (modulePath) {
       const absoluteModule = path.resolve(repoRoot, modulePath);
-      const modulesRoot = path.resolve(repoRoot, runGit(['rev-parse', '--git-path', 'modules'], { cwd: repoRoot }).stdout.trim());
+      const modulesRoot = path.resolve(
+        repoRoot,
+        runGit(['rev-parse', '--git-path', 'modules'], { cwd: repoRoot }).stdout.trim(),
+      );
       if (absoluteModule.startsWith(`${modulesRoot}${path.sep}`)) {
         fs.rmSync(absoluteModule, { recursive: true, force: true });
       }
     }
   }
-  return { ok: true, status: 'removed', path: normalized, dirty: state === 'dirty', purged: purge, staged: true };
+  return {
+    ok: true,
+    status: 'removed',
+    path: normalized,
+    dirty: state === 'dirty',
+    purged: purge,
+    staged: true,
+  };
 };

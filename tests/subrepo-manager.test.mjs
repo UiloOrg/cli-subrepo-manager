@@ -80,7 +80,8 @@ test('sync initializes public submodules and reports up-to-date', () => {
 
 test('update=none without permission is skipped without failing', () => {
   const { parent, sha } = createSubmodule();
-  const entry = '[submodule "libs/sub"]\n\tpath = libs/sub\n\turl = file:///definitely/missing/repo\n\tupdate = none\n';
+  const entry =
+    '[submodule "libs/sub"]\n\tpath = libs/sub\n\turl = file:///definitely/missing/repo\n\tupdate = none\n';
   fs.writeFileSync(path.join(parent, '.gitmodules'), entry);
   git(parent, ['add', '.gitmodules']);
   git(parent, ['commit', '-qm', 'gate submodule']);
@@ -104,7 +105,9 @@ test('non-public submodule without update=none warns and fails when denied', asy
     server.listen(0, '127.0.0.1', () => console.log(server.address().port));
     setInterval(() => {}, 1000);
   `;
-  const server = spawn(process.execPath, ['-e', serverScript], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const server = spawn(process.execPath, ['-e', serverScript], {
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
   const port = await new Promise((resolve) => {
     server.stdout.once('data', (chunk) => resolve(Number(chunk.toString().trim())));
   });

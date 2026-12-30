@@ -37,7 +37,15 @@ Common options:
 const parseArgs = (argv) => {
   const positionals = [];
   const flags = { exclude: [] };
-  const valueOptions = new Set(['root', 'timeout', 'cache-file', 'cache-ttl', 'exclude', 'branch', 'name']);
+  const valueOptions = new Set([
+    'root',
+    'timeout',
+    'cache-file',
+    'cache-ttl',
+    'exclude',
+    'branch',
+    'name',
+  ]);
   for (let index = 0; index < argv.length; index += 1) {
     const token = argv[index];
     if (token === '--') {
@@ -104,7 +112,8 @@ const parseArgs = (argv) => {
     const rawName = equalIndex === -1 ? token.slice(2) : token.slice(2, equalIndex);
     if (valueOptions.has(rawName)) {
       const value = equalIndex !== -1 ? token.slice(equalIndex + 1) : argv[(index += 1)];
-      if (value === undefined || value.startsWith('--')) throw new UsageError(`Option --${rawName} requires a value`);
+      if (value === undefined || value.startsWith('--'))
+        throw new UsageError(`Option --${rawName} requires a value`);
       if (rawName === 'exclude') flags.exclude.push(value);
       else flags[rawName] = value;
       continue;
@@ -118,28 +127,43 @@ const parseArgs = (argv) => {
 const printHuman = (command, result, flags) => {
   const actions = result.actions ?? [];
   for (const action of actions) {
-    const parts = [action.path ?? action.url ?? '<entry>', action.status ?? action.permission ?? ''];
+    const parts = [
+      action.path ?? action.url ?? '<entry>',
+      action.status ?? action.permission ?? '',
+    ];
     if (action.permission && action.status) parts.push(`permission=${action.permission}`);
     if (action.visibility) parts.push(`visibility=${action.visibility}`);
     if (action.warning) parts.push(`WARNING=${action.warning}`);
-    if (action.reason && action.reason !== 'ok' && action.reason !== action.warning) parts.push(`reason=${action.reason}`);
+    if (action.reason && action.reason !== 'ok' && action.reason !== action.warning)
+      parts.push(`reason=${action.reason}`);
     if (flags.verbose && action.message) parts.push(action.message);
     console.log(parts.filter(Boolean).join(' '));
   }
   if (result.errors?.length) {
-    for (const error of result.errors) console.log(`ERROR ${error.path ?? ''} ${error.code}${error.message ? ` ${error.message}` : ''}`);
+    for (const error of result.errors)
+      console.log(
+        `ERROR ${error.path ?? ''} ${error.code}${error.message ? ` ${error.message}` : ''}`,
+      );
   }
   if (result.warnings?.length) {
-    for (const warning of result.warnings) console.log(`WARNING ${warning.path ?? ''} ${warning.code}${warning.message ? ` ${warning.message}` : ''}`);
+    for (const warning of result.warnings)
+      console.log(
+        `WARNING ${warning.path ?? ''} ${warning.code}${warning.message ? ` ${warning.message}` : ''}`,
+      );
   }
   if (command === 'permissions' && Array.isArray(result.entries)) {
     for (const entry of result.entries) {
-      console.log(`${entry.url} ${entry.result} visibility=${entry.visibility ?? 'unknown'} expires=${entry.expiresAt}`);
+      console.log(
+        `${entry.url} ${entry.result} visibility=${entry.visibility ?? 'unknown'} expires=${entry.expiresAt}`,
+      );
     }
   } else if (command === 'permissions' && result.cleared) {
-    console.log(`Cleared permissions: ${Array.isArray(result.cleared) ? result.cleared.join(', ') : result.cleared}`);
+    console.log(
+      `Cleared permissions: ${Array.isArray(result.cleared) ? result.cleared.join(', ') : result.cleared}`,
+    );
   } else if (command === 'add' || command === 'remove') {
-    if (result.path) console.log(`${result.path} ${result.status}${result.reason ? ` ${result.reason}` : ''}`);
+    if (result.path)
+      console.log(`${result.path} ${result.status}${result.reason ? ` ${result.reason}` : ''}`);
   }
   if (result.summary) {
     const s = result.summary;
@@ -147,7 +171,13 @@ const printHuman = (command, result, flags) => {
       `summary total=${s.total} up-to-date=${s.upToDate} initialized=${s.initialized} updated=${s.updated} skipped-denied=${s.skippedDenied} dirty=${s.dirty} invalid=${s.invalid} error=${s.error} warnings=${s.warnings}`,
     );
   }
-  if (result.ok === false && !result.errors?.length && !actions.some((item) => item.status === 'error' || item.status === 'invalid' || item.status === 'dirty')) {
+  if (
+    result.ok === false &&
+    !result.errors?.length &&
+    !actions.some(
+      (item) => item.status === 'error' || item.status === 'invalid' || item.status === 'dirty',
+    )
+  ) {
     console.log(`error: ${result.reason ?? result.message ?? 'command failed'}`);
   }
 };
@@ -167,7 +197,7 @@ const main = () => {
     timeoutMs: flags.timeout ? Number(flags.timeout) * 1000 : undefined,
   };
   let result;
-  let command = parsed.command;
+  const command = parsed.command;
   switch (command) {
     case 'sync':
       result = runSync({
@@ -183,11 +213,16 @@ const main = () => {
       result = runStatus({ ...common, paths: parsed.args, recursive: Boolean(flags.recursive) });
       break;
     case 'check':
-      result = runCheck({ ...common, recursive: Boolean(flags.recursive), online: Boolean(flags.online) });
+      result = runCheck({
+        ...common,
+        recursive: Boolean(flags.recursive),
+        online: Boolean(flags.online),
+      });
       break;
     case 'permissions': {
       const action = parsed.args[0] ?? 'list';
-      if (!['list', 'refresh', 'clear'].includes(action)) throw new UsageError(`Unknown permissions action: ${action}`);
+      if (!['list', 'refresh', 'clear'].includes(action))
+        throw new UsageError(`Unknown permissions action: ${action}`);
       result = runPermissions({
         ...common,
         action,

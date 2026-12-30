@@ -1,3 +1,1 @@
-import { defineConfig } from '@uilo/config/eslint';
-
-export default defineConfig();
+export { default } from '@uilo/config/lint/eslint/cli';
