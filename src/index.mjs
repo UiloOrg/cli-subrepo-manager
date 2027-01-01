@@ -1697,3 +1697,5 @@ export const runRemove = ({
     staged: true,
   };
 };
+
+export { checkGlobal, checkProject, listProjects, runRepoCheck } from './structure.mjs';
