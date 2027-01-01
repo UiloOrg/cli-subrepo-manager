@@ -5,12 +5,22 @@ import {
   runCheck,
   runPermissions,
   runRemove,
+  runRepoCheck,
   runStatus,
   runSync,
   runUpdate,
 } from './index.mjs';
 
-const COMMANDS = new Set(['sync', 'status', 'check', 'permissions', 'update', 'add', 'remove']);
+const COMMANDS = new Set([
+  'sync',
+  'status',
+  'check',
+  'permissions',
+  'update',
+  'add',
+  'remove',
+  'structure',
+]);
 
 const HELP = `uilo-subrepo <command> [options]
 
@@ -19,6 +29,7 @@ Commands:
   update [paths...]         Fetch latest remote branch commits (optional --stage)
   status [paths...]         Show local submodule state and cached permission info
   check                     Validate .gitmodules, gitlinks, paths and local drift
+  structure                 Check project structure, rules mounts, CI and lockfiles
   add <url> <path>          Register a submodule (optional --permission-gated)
   remove <path>             Safely remove a submodule
   permissions <list|refresh|clear>
@@ -31,6 +42,7 @@ Common options:
   --cache-file <path>       Override local permission cache path
   --cache-ttl <seconds>     Cache TTL (default: 86400)
   --verbose                 Show more details
+  --strict                  Treat warnings as failures (structure command)
   --no-color                Disable colors (output is plain by default)
 `;
 
@@ -102,6 +114,10 @@ const parseArgs = (argv) => {
     }
     if (token === '--verbose') {
       flags.verbose = true;
+      continue;
+    }
+    if (token === '--strict') {
+      flags.strict = true;
       continue;
     }
     if (token === '--no-color') {
@@ -182,6 +198,37 @@ const printHuman = (command, result, flags) => {
   }
 };
 
+const printStructure = (result, flags) => {
+  for (const item of result.errors) {
+    console.log(`- [error] ${item.message}${item.file ? ` (${item.file})` : ''}`);
+  }
+  const visible = new Set([
+    'readme-user',
+    'agents-rules',
+    'agents-commands',
+    'root-convention',
+    'ci-shell',
+  ]);
+  for (const item of result.warnings.filter((entry) => visible.has(entry.code))) {
+    console.log(`- [warn] ${item.message}${item.file ? ` (${item.file})` : ''}`);
+  }
+  const byCode = new Map();
+  for (const item of result.warnings.filter((entry) => !visible.has(entry.code))) {
+    byCode.set(item.code, (byCode.get(item.code) || 0) + 1);
+  }
+  if (byCode.size) {
+    console.log(
+      `- [warn] 其他：${[...byCode].map(([code, count]) => `${code}=${count}`).join(', ')}`,
+    );
+  }
+  console.log(
+    `\n结构检查：${result.projects.length} 个项目，错误 ${result.errors.length}，警告 ${result.warnings.length}`,
+  );
+  if (flags.strict && result.warnings.length) {
+    console.log('严格模式：警告视为失败');
+  }
+};
+
 const main = () => {
   const parsed = parseArgs(process.argv.slice(2));
   if (parsed.flags.help || !parsed.command || parsed.command === 'help') {
@@ -218,6 +265,9 @@ const main = () => {
         recursive: Boolean(flags.recursive),
         online: Boolean(flags.online),
       });
+      break;
+    case 'structure':
+      result = runRepoCheck(common.root);
       break;
     case 'permissions': {
       const action = parsed.args[0] ?? 'list';
@@ -266,8 +316,13 @@ const main = () => {
   }
   if (flags.json) {
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+  } else if (command === 'structure') {
+    printStructure(result, flags);
   } else {
     printHuman(command, result, flags);
+  }
+  if (command === 'structure') {
+    return result.errors.length > 0 || (flags.strict && result.warnings.length > 0) ? 1 : 0;
   }
   return result.ok === false ? 1 : 0;
 };

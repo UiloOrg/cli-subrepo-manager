@@ -8,6 +8,7 @@ Generic native Git submodule manager.
 uilo-subrepo sync [paths...]
 uilo-subrepo status [paths...]
 uilo-subrepo check [--online]
+uilo-subrepo structure [--strict]
 uilo-subrepo permissions list|refresh|clear
 uilo-subrepo update [paths...]
 uilo-subrepo add <url> <path> [--permission-gated]
