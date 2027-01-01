@@ -29,13 +29,13 @@
     "prepare": "simple-git-hooks"
   },
   "devDependencies": {
-    "@uilo/cli-agents-md": "^1.0.0",
+    "@uilo/cli-agents-md": "^1.2.0",
     "@uilo/cli-ci": "^1.0.0",
-    "@uilo/config": "^1.0.0",
+    "@uilo/cli-publish": "^1.0.0",
+    "@uilo/config": "^1.2.0",
     "eslint": "^9.17.0",
     "prettier": "^3.4.2",
-    "simple-git-hooks": "^2.11.1",
-    "@uilo/cli-publish": "^1.0.0"
+    "simple-git-hooks": "^2.11.1"
   },
   "engines": {
     "node": ">=24"
